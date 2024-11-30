@@ -1,21 +1,26 @@
+// Enable this to force set the compilation time to the RTC to compensate for any drift
+// Flash the program once with the "force_set_rtc" and wait for the setup to complete.
+// Then unset and reprogram to prevent the time being re-set on reset.
+#define force_set_rtc false
+
 // Code from other people we want to use
 #include <Wire.h>
 #include "Adafruit_PWMServoDriver.h"
 #include "RTClib.h"
 
 // Constants (Stuff that never changes)
-static const int door_open_speed = 5; // lower is faster
+static const int door_open_speed = 5;  // lower is faster
 static const int servo_min = 100;
 static const int servo_max = 500;
 static const int nr_doors = 24;
 
 // Packages to bundle things together
-enum DoorState { // Enumeration of possible door states
+enum DoorState {  // Enumeration of possible door states
   DoorUnknown,
   DoorOpen,
   DoorClosed
 };
-typedef struct Door { // Structure for door properties
+typedef struct Door {  // Structure for door properties
   const int number;
   const Adafruit_PWMServoDriver driver;
   const int servo;
@@ -23,34 +28,34 @@ typedef struct Door { // Structure for door properties
 } Door;
 
 // Global variables (Variables that always exist)
-RTC_DS1307 RTC; // Real Time Clock
-Adafruit_PWMServoDriver driver0 = Adafruit_PWMServoDriver(0x40); // Servo driver
-Adafruit_PWMServoDriver driver1 = Adafruit_PWMServoDriver(0x41); // Servo driver
-Door doors[] = { // List of doors and their properties
-  { 1, driver0,  4, DoorClosed},
-  { 2, driver0,  3, DoorClosed},
-  { 3, driver0,  2, DoorClosed},
-  { 4, driver0,  1, DoorClosed},
-  { 5, driver0,  0, DoorClosed},
-  { 6, driver0,  9, DoorClosed},
-  { 7, driver0,  8, DoorClosed},
-  { 8, driver0,  7, DoorClosed},
-  { 9, driver0,  6, DoorClosed},
-  {10, driver0,  5, DoorClosed},
-  {11, driver0, 13, DoorClosed},
-  {12, driver0, 12, DoorClosed},
-  {13, driver0, 11, DoorClosed},
-  {14, driver0, 10, DoorClosed},
-  {15, driver1,  3, DoorClosed},
-  {16, driver1,  2, DoorClosed},
-  {17, driver1,  1, DoorClosed},
-  {18, driver1,  0, DoorClosed},
-  {19, driver1,  6, DoorClosed},
-  {20, driver1,  5, DoorClosed},
-  {21, driver1,  4, DoorClosed},
-  {22, driver1,  8, DoorClosed},
-  {23, driver1,  7, DoorClosed},
-  {24, driver1,  9, DoorClosed}
+RTC_DS1307 RTC;                                                   // Real Time Clock
+Adafruit_PWMServoDriver driver0 = Adafruit_PWMServoDriver(0x40);  // Servo driver
+Adafruit_PWMServoDriver driver1 = Adafruit_PWMServoDriver(0x41);  // Servo driver
+Door doors[] = {                                                  // List of doors and their properties
+  { 1, driver0, 4, DoorClosed },
+  { 2, driver0, 3, DoorClosed },
+  { 3, driver0, 2, DoorClosed },
+  { 4, driver0, 1, DoorClosed },
+  { 5, driver0, 0, DoorClosed },
+  { 6, driver0, 9, DoorClosed },
+  { 7, driver0, 8, DoorClosed },
+  { 8, driver0, 7, DoorClosed },
+  { 9, driver0, 6, DoorClosed },
+  { 10, driver0, 5, DoorClosed },
+  { 11, driver0, 13, DoorClosed },
+  { 12, driver0, 12, DoorClosed },
+  { 13, driver0, 11, DoorClosed },
+  { 14, driver0, 10, DoorClosed },
+  { 15, driver1, 3, DoorClosed },
+  { 16, driver1, 2, DoorClosed },
+  { 17, driver1, 1, DoorClosed },
+  { 18, driver1, 0, DoorClosed },
+  { 19, driver1, 6, DoorClosed },
+  { 20, driver1, 5, DoorClosed },
+  { 21, driver1, 4, DoorClosed },
+  { 22, driver1, 8, DoorClosed },
+  { 23, driver1, 7, DoorClosed },
+  { 24, driver1, 9, DoorClosed }
 };
 
 // Method to toggle door open/closed
@@ -62,8 +67,7 @@ void set_door(int doornum, DoorState goal) {
   if (door.state == goal) {
     if (goal == DoorOpen) Serial.println(" already open");
     else Serial.println(" already closed");
-  }
-  else {
+  } else {
     if (goal == DoorClosed) {
       Serial.print(" closing... ");
       for (int pulselen = servo_min; pulselen < servo_max; pulselen++) {
@@ -155,10 +159,11 @@ void manual_control() {
       delay(10);
       do {
         c = Serial.read();
-      } while (c == '\n' );
+      } while (c == '\n');
     }
     clear_servos();
 
+    // This segfaults when the letter is out of range
     manual_door = &doors[c - 'a'];
     c = -1;
   }
@@ -177,14 +182,18 @@ void setup() {
   digitalWrite(LED_BUILTIN, LOW);
   Serial.println("done");
 
+  // Warn about RTC setting
+  if (force_set_rtc)
+    Serial.println("WARNING: Disable \"force_set_rtc\" before deployment or prepare for dissapointment!");
+
   // Setup clock
   Serial.print("Setup RTC... ");
   Wire.begin();
   RTC.begin();
   // Only set time if no time is present, otherwise time will be set back on each reset!
-  if (!RTC.isrunning()) {
+  if (!RTC.isrunning() || force_set_rtc == true) {
     Serial.println("Set date on RTC");
-    RTC.adjust(DateTime(__DATE__, __TIME__)); // Set date to compile date
+    RTC.adjust(DateTime(__DATE__, __TIME__));  // Set date to compile date
   }
   if (!RTC.isrunning()) {
     Serial.println("RTC error!");
@@ -225,10 +234,10 @@ void loop() {
   driver1.wakeup();
 
   // If not December 1-24 do nothing (assumes doors are closed manually before Dec 1st)
-  if (now.month() != 12 || now.day() > 24 ) {
+  if (now.month() != 12 || now.day() > 24) {
     Serial.println("Nothing to do");
-  } else { // If in advent period open door for each day
-    for ( int i = 1; i <= nr_doors; i++) {
+  } else {  // If in advent period open door for each day
+    for (int i = 1; i <= nr_doors; i++) {
       if (i == now.day()) {
         set_door(i, DoorOpen);
         clear_servos();
