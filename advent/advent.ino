@@ -1,3 +1,7 @@
+// Arduino IDE info
+// Board type: Arduino Nano
+// Processor: ATmega328P (Old Bootloader)
+
 // Enable this to force set the compilation time to the RTC to compensate for any drift
 // Flash the program once with the "force_set_rtc" and wait for the setup to complete.
 // Then unset and reprogram to prevent the time being re-set on reset.
